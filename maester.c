@@ -18,7 +18,7 @@ void exitProgram(__attribute__((unused)) int signum) {
 
 int main(int argc, char* argv[]){
     if(argc != 3){
-        printFile(2, "Uso: Maester <config.dat> <stock.db>\n");
+        printFile(2, "Use: Maester <config.dat> <stock.db>\n");
         return 1;
     }
 

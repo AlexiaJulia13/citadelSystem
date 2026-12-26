@@ -7,7 +7,9 @@
 
 **Authors:** Alexia Julià & Pere Grau · **Course:** Operating Systems
 
-**Citadel System (`Maester`)** is a distributed, peer-to-peer systems programming application written in C. Inspired by *Game of Thrones*, each node represents a **Maester** managing a realm's inventory, diplomatic alliances, and inter-realm commerce over a custom binary TCP protocol with multi-hop routing, concurrent worker processes, and file integrity verification.
+**Citadel System (`Maester`)** is a distributed, peer-to-peer systems programming application written in C. Inspired by *Game of Thrones*, each node represents a **Maester** managing a realm's inventory, diplomatic alliances, and inter-realm commerce over a custom binary TCP protocol with multi-hop routing and file integrity verification.
+
+To handle inter-realm operations without blocking the interactive CLI or incoming connections, each Maester commands a configurable pool of **Envoys** — forked worker processes that act as the realm's messengers. Whenever a realm initiates an alliance pledge, requests an ally's product catalog, or conducts a trade, a free Envoy is dispatched to execute the network mission asynchronously and report the outcome back to the Maester.
 
 ---
 
@@ -25,31 +27,27 @@
 
 Each `Maester` instance operates simultaneously as a **TCP server**, a **TCP client**, an **interactive CLI**, and a **process supervisor** for its pool of `Envoy` worker processes.
 
+The sample `.dat` configurations form the following local multi-hop routing topology (`127.0.0.1`):
+
 ```mermaid
-flowchart LR
-    subgraph NodeA["Maester Node (Main Process)"]
-        CLI["Command Loop Thread\n(stdin CLI)"]
-        LST["TCP Listener Thread\n(accept -> worker threads)"]
-        MON["Envoy Monitor Thread\n(ResponsePipe reader)"]
-        STATE[("Shared Realm State\nMutex-protected:\nRoutes, Pledges, Inventory")]
+flowchart TB
+    Cole["Cole\n2 Envoys\nIP: 127.0.0.1 | Port: 8206"]
+    Arryn["Arryn\n1 Envoy\nIP: 127.0.0.1 | Port: 8184"]
+    Greyjoy["Greyjoy\n3 Envoys\nIP: 127.0.0.1 | Port: 8205"]
+    Stark["Stark\n1 Envoy\nIP: 127.0.0.1 | Port: 8182"]
+    Tully["Tully\n2 Envoys\nIP: 127.0.0.1 | Port: 8183"]
 
-        CLI <--> STATE
-        LST <--> STATE
-        MON <--> STATE
-    end
+    Greyjoy --> Cole
+    Cole -->|DEFAULT| Greyjoy
 
-    subgraph Workers["Forked Child Processes"]
-        E1["Envoy #1\n(Mission Worker)"]
-        E2["Envoy #N\n(Mission Worker)"]
-    end
+    Greyjoy --> Arryn
+    Arryn -->|DEFAULT| Greyjoy
 
-    CLI -- "MissionPacket Pipe +\nSystem V Semaphore" --> E1
-    CLI -- "MissionPacket Pipe +\nSystem V Semaphore" --> E2
-    E1 -- "ResponsePacket Pipe" --> MON
-    E2 -- "ResponsePacket Pipe" --> MON
+    Stark --> Greyjoy
+    Greyjoy -->|DEFAULT| Stark
 
-    E1 <-- "320-byte TCP Frames" --> Peer["Peer Maester Node(s)\n(Direct or Multi-Hop)"]
-    LST <-- "320-byte TCP Frames" --> Peer
+    Stark --> Tully
+    Tully -->|DEFAULT| Stark
 ```
 
 ---
@@ -161,12 +159,12 @@ Each realm is configured via a plain-text `.dat` file:
 Cole                  # Realm name
 /cole                 # Working directory for received sigils, catalogs & trade lists
 2                     # Number of forked Envoy worker processes
-192.168.1.3           # Listening IP address
+127.0.0.1             # Listening IP address
 8206                  # Listening TCP port
 --- ROUTES ---
-DEFAULT 192.168.1.4 8205   # Default gateway for multi-hop forwarding
-Greyjoy 192.168.1.4 8205   # Direct neighbor route
-Arryn *.*.*.* 0            # Indirect realm (resolved via DEFAULT gateway)
+DEFAULT 127.0.0.1 8205   # Default gateway for multi-hop forwarding
+Greyjoy 127.0.0.1 8205   # Direct neighbor route
+Arryn *.*.*.* 0          # Indirect realm (resolved via DEFAULT gateway)
 Stark *.*.*.* 0
 Tully *.*.*.* 0
 ```
@@ -175,7 +173,7 @@ Tully *.*.*.* 0
 
 Five sample realm configurations (`stark.dat`, `greyjoy.dat`, `arryn.dat`, `tully.dat`, `cole.dat`) along with binary inventories (`*_stock.db`) and sigil images (`*.png`) are included in the repository root.
 
-Update the IPs in the `.dat` files (e.g., to `127.0.0.1` for local testing) and launch each realm in a separate terminal:
+All sample `.dat` files are pre-configured to use `127.0.0.1` for local testing (to run across separate machines, replace `127.0.0.1` with each host's network IP). Launch each realm in a separate terminal:
 
 ```bash
 # Terminal 1
@@ -192,27 +190,6 @@ Update the IPs in the `.dat` files (e.g., to `127.0.0.1` for local testing) and 
 
 ## Example Workflow
 
-```text
-Maester of Stark initialized. The board is set.
-$ LIST REALMS
-- Greyjoy
-- Tully
-- Cole
-- Arryn
-
-$ PLEDGE Greyjoy stark.png
-# (Greyjoy runs: PLEDGE RESPOND Stark ACCEPT)
-
-$ LIST PRODUCTS Greyjoy
-$ START TRADE Greyjoy
-Trade with Greyjoy begins.
-A direct path is open; your houses are allied, and no intermediaries stand in between.
-(trade)> ADD Iron 10
-(trade)> SEND
-Trade list has been dispatched to greyjoy.
-$ ENVOY STATUS
-   -  Envoy 1: FREE
-$ EXIT
-The Maester of Stark signs off. The ravens rest.
-```
-
+| Stark (`./Maester stark.dat stark_stock.db`) | Greyjoy (`./Maester greyjoy.dat greyjoy_stock.db`) |
+| :---: | :---: |
+| ![Stark Workflow](assets/workflow_stark.png) | ![Greyjoy Workflow](assets/workflow_greyjoy.png) |
