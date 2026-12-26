@@ -1,0 +1,10 @@
+*.o
+Maester
+.DS_Store
+
+# Directorios generados en tiempo de ejecución por los reinos
+stark/
+greyjoy/
+cole/
+arryn/
+tully/

@@ -1,0 +1,11 @@
+Tully
+/tully
+2
+192.168.1.5
+8183
+--- ROUTES ---
+DEFAULT 192.168.1.5 8182
+Stark 192.168.1.5 8182
+Cole *.*.*.* 0
+Arryn *.*.*.* 0
+Greyjoy *.*.*.* 0

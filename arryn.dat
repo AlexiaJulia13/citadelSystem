@@ -1,0 +1,11 @@
+Arryn
+/arryn
+1
+192.168.1.4
+8184
+--- ROUTES ---
+DEFAULT 192.168.1.4 8205
+Greyjoy 192.168.1.4 8205
+Cole *.*.*.* 0
+Stark *.*.*.* 0
+Tully *.*.*.* 0
